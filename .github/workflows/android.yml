@@ -90,9 +90,9 @@ jobs:
           content = path.read_text()
           content = content.replace(
               'package/signed=false',
-              'package/signed=true\\n'
-              + 'keystore/debug="' + os.path.expanduser("~/.android/debug.keystore") + '"\\n'
-              + 'keystore/debug_user="androiddebugkey"\\n'
+              'package/signed=true' + chr(10)
+              + 'keystore/debug="' + os.path.expanduser("~/.android/debug.keystore") + '"' + chr(10)
+              + 'keystore/debug_user="androiddebugkey"' + chr(10)
               + 'keystore/debug_password="android"'
           )
           if 'package/signed=true' not in content:
