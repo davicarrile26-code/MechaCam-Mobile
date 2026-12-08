@@ -57,6 +57,22 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Ensure Godot Android export templates
+        run: |
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          if [ ! -f "$TEMPLATE_DIR/android_debug.apk" ] || [ ! -f "$TEMPLATE_DIR/android_source.zip" ]; then
+            curl -L --fail --retry 3 \\
+              "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \\
+              -o /tmp/godot-templates.tpz
+            mkdir -p /tmp/godot-templates
+            unzip -oq /tmp/godot-templates.tpz -d /tmp/godot-templates
+            cp -a /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
+          fi
+          test -f "$TEMPLATE_DIR/android_debug.apk"
+          test -f "$TEMPLATE_DIR/android_source.zip"
+          ls -lh "$TEMPLATE_DIR"/android_*
+
       - name: Export APK
         run: |
           mkdir -p build
