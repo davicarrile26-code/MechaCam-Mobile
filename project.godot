@@ -2,10 +2,11 @@ config_version=5
 
 [application]
 config/name="MechaCam-Mobile"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
+window/handheld/orientation=1
 window/size/viewport_width=960
 window/size/viewport_height=540
 window/size/window_width_override=960
