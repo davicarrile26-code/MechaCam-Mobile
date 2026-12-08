@@ -123,8 +123,9 @@ func create_room() -> void:
 	local_id = 1
 	_set_status("Sala criada! Compartilhe o IP local deste celular.")
 	_start_world()
-	_add_player(1, true)
+	_add_player(1, false)
 	_show_hud()
+	_set_status("Sala criada! Aguardando outro jogador para sortear os papéis.")
 
 func join_room() -> void:
 	var address := ip_input.text.strip_edges()
@@ -160,7 +161,8 @@ func _on_peer_connected(id: int) -> void:
 		spawn_player.rpc_id(id, int(existing_id), bool(roles[existing_id]))
 	_add_player(id, false)
 	spawn_player.rpc(id, false)
-	_set_status("Jogador conectado! (" + str(players.size()) + "/" + str(MAX_PLAYERS) + ")")
+	_assign_roles()
+	_set_status("Jogador conectado! Papéis sorteados. (" + str(players.size()) + "/" + str(MAX_PLAYERS) + ")")
 
 func _on_peer_disconnected(id: int) -> void:
 	if players.has(id):
@@ -168,6 +170,28 @@ func _on_peer_disconnected(id: int) -> void:
 		players.erase(id)
 		roles.erase(id)
 	_update_count()
+	if is_host and game_started:
+		_assign_roles()
+
+func _assign_roles() -> void:
+	if not is_host or players.size() < 2:
+		return
+	var ids: Array = players.keys()
+	ids.shuffle()
+	_sync_roles.rpc(int(ids[0]))
+
+@rpc("authority", "call_local", "reliable")
+func _sync_roles(seeker_id: int) -> void:
+	for id in players.keys():
+		var is_seeker := int(id) == seeker_id
+		roles[id] = is_seeker
+		var actor := players[id] as CharacterBody3D
+		actor.set_meta("seeker", is_seeker)
+		var tag := actor.get_node_or_null("RoleTag") as Label3D
+		if tag:
+			tag.text = ("CAÇADOR " if is_seeker else "CAMUFLADO ") + str(id)
+			tag.modulate = Color("#ffcf63") if is_seeker else Color.WHITE
+	_update_role_text()
 
 @rpc("any_peer", "reliable")
 func request_roster() -> void:
@@ -291,6 +315,7 @@ func _add_player(id: int, seeker: bool) -> void:
 	collision.shape = shape
 	actor.add_child(collision)
 	var name_tag := Label3D.new()
+	name_tag.name = "RoleTag"
 	name_tag.text = ("CAÇADOR " if seeker else "CAMUFLADO ") + str(id)
 	name_tag.position = Vector3(0, 1.35, 0)
 	name_tag.font_size = 28
