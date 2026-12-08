@@ -32,7 +32,6 @@ jobs:
 
       - name: Configure Android SDK packages
         run: |
-          # setup-android already installs cmdline-tools/latest; keep it intact.
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
             echo "sdkmanager not found at $SDKMANAGER"
@@ -44,6 +43,7 @@ jobs:
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -d "$ANDROID_HOME/platforms/android-34"
           test -d "$ANDROID_HOME/build-tools/34.0.0"
+
       - name: Configure Godot Android SDK paths
         run: |
           mkdir -p "$HOME/.config/godot"
@@ -62,8 +62,8 @@ jobs:
           TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
           mkdir -p "$TEMPLATE_DIR"
           if [ ! -f "$TEMPLATE_DIR/android_debug.apk" ] || [ ! -f "$TEMPLATE_DIR/android_source.zip" ]; then
-            curl -L --fail --retry 3 \\
-              "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \\
+            curl -L --fail --retry 3 \
+              "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \
               -o /tmp/godot-templates.tpz
             mkdir -p /tmp/godot-templates
             unzip -oq /tmp/godot-templates.tpz -d /tmp/godot-templates
@@ -73,10 +73,40 @@ jobs:
           test -f "$TEMPLATE_DIR/android_source.zip"
           ls -lh "$TEMPLATE_DIR"/android_*
 
+      - name: Create Android debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("export_presets.cfg")
+          content = path.read_text()
+          content = content.replace(
+              'package/signed=false',
+              'package/signed=true\\n'
+              + 'keystore/debug="' + os.path.expanduser("~/.android/debug.keystore") + '"\\n'
+              + 'keystore/debug_user="androiddebugkey"\\n'
+              + 'keystore/debug_password="android"'
+          )
+          if 'package/signed=true' not in content:
+              raise SystemExit("Could not enable APK signing in export preset")
+          path.write_text(content)
+          PY
+
       - name: Export APK
         run: |
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/MechaCam-Mobile.apk
+          test -s build/MechaCam-Mobile.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/MechaCam-Mobile.apk
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 build/MechaCam-Mobile.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
