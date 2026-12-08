@@ -32,13 +32,18 @@ jobs:
 
       - name: Configure Android SDK packages
         run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          # Find the real versioned installation, not the possibly broken "latest" link.
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Could not find Android SDK command-line tools."
+            find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -print
+            exit 1
+          fi
+          TOOL_DIR="$(dirname "$(dirname "$SDKMANAGER")")"
           echo "Using sdkmanager: $SDKMANAGER"
+          echo "Using tools directory: $TOOL_DIR"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          # Godot expects the command-line tools at cmdline-tools/latest.
-          # Replace the runner's preinstalled version with the selected stable tools.
-          TOOL_DIR="$(dirname "$(dirname "$SDKMANAGER")")"
           rm -rf "$ANDROID_HOME/cmdline-tools/latest"
           ln -s "$TOOL_DIR" "$ANDROID_HOME/cmdline-tools/latest"
           echo "Android SDK contents:"
