@@ -30,14 +30,20 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android build tools
+      - name: Configure Android SDK packages
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
-          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            cp -a "$ANDROID_HOME/cmdline-tools/16.0/." "$ANDROID_HOME/cmdline-tools/latest/"
-          fi
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          # Godot expects the command-line tools at cmdline-tools/latest.
+          # Replace the runner's preinstalled version with the selected stable tools.
+          TOOL_DIR="$(dirname "$(dirname "$SDKMANAGER")")"
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          ln -s "$TOOL_DIR" "$ANDROID_HOME/cmdline-tools/latest"
+          echo "Android SDK contents:"
+          ls -la "$ANDROID_HOME/cmdline-tools"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
       - name: Configure Godot Android SDK paths
         run: |
@@ -55,7 +61,7 @@ jobs:
       - name: Export APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/MechaCam-Mobile.apk
+          godot --headless --verbose --path . --export-debug "Android" build/MechaCam-Mobile.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
