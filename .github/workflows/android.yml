@@ -105,14 +105,6 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/MechaCam-Mobile.apk
           test -s build/MechaCam-Mobile.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign \\
-            --ks "$HOME/.android/debug.keystore" \\
-            --ks-key-alias androiddebugkey \\
-            --ks-pass pass:android \\
-            --key-pass pass:android \\
-            --out build/MechaCam-Mobile-signed.apk \\
-            build/MechaCam-Mobile.apk
-          mv build/MechaCam-Mobile-signed.apk build/MechaCam-Mobile.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/MechaCam-Mobile.apk
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 build/MechaCam-Mobile.apk
 
