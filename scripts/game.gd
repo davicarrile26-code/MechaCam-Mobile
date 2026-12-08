@@ -446,7 +446,7 @@ func _cycle_paint() -> void:
 func _camouflage() -> void:
 	if not is_instance_valid(local_player):
 		return
-	var best_color := COLORS[selected_color]
+	var best_color: Color = COLORS[selected_color]
 	var nearest := 999.0
 	for prop_name in ["BlueCrate", "YellowCrate", "PinkPillar", "GreenHedge", "TableTop"]:
 		var prop := get_node_or_null(prop_name) as StaticBody3D
