@@ -158,7 +158,8 @@ func _on_peer_connected(id: int) -> void:
 		return
 	for existing_id in players.keys():
 		spawn_player.rpc_id(id, int(existing_id), bool(roles[existing_id]))
-	spawn_player.rpc(id, id == 2)
+	_add_player(id, false)
+	spawn_player.rpc(id, false)
 	_set_status("Jogador conectado! (" + str(players.size()) + "/" + str(MAX_PLAYERS) + ")")
 
 func _on_peer_disconnected(id: int) -> void:
