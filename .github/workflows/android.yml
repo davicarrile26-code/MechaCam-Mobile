@@ -32,23 +32,29 @@ jobs:
 
       - name: Configure Android SDK packages
         run: |
-          # Find the real versioned installation, not the possibly broken "latest" link.
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Could not find Android SDK command-line tools."
-            find "$ANDROID_HOME/cmdline-tools" -maxdepth 4 -print
+          # Resolve setup-android's latest symlink before recreating it.
+          LATEST_DIR="$ANDROID_HOME/cmdline-tools/latest"
+          if [ ! -x "$LATEST_DIR/bin/sdkmanager" ]; then
+            echo "Android cmdline-tools sdkmanager not found:"
+            ls -la "$ANDROID_HOME/cmdline-tools"
             exit 1
           fi
-          TOOL_DIR="$(dirname "$(dirname "$SDKMANAGER")")"
+          TOOL_DIR="$(readlink -f "$LATEST_DIR")"
+          if [ ! -x "$TOOL_DIR/bin/sdkmanager" ]; then
+            echo "Resolved Android tools directory is invalid: $TOOL_DIR"
+            exit 1
+          fi
+          SDKMANAGER="$TOOL_DIR/bin/sdkmanager"
           echo "Using sdkmanager: $SDKMANAGER"
           echo "Using tools directory: $TOOL_DIR"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
-          ln -s "$TOOL_DIR" "$ANDROID_HOME/cmdline-tools/latest"
+          rm -f "$LATEST_DIR"
+          ln -s "$TOOL_DIR" "$LATEST_DIR"
           echo "Android SDK contents:"
           ls -la "$ANDROID_HOME/cmdline-tools"
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$LATEST_DIR/bin/sdkmanager"
+          test "$(readlink -f "$LATEST_DIR")" = "$TOOL_DIR"
 
       - name: Configure Godot Android SDK paths
         run: |
